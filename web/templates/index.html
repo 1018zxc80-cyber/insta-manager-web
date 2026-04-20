@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>인스타그램 매니저 웹</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div id="login-shell" class="login-shell">
+    <div class="login-card">
+      <div class="login-brand">IM</div>
+      <h1>회사용 Insta Manager</h1>
+      <p>사내 계정으로 로그인한 뒤 작업을 시작하세요.</p>
+      <form id="login-form" class="login-form">
+        <label>아이디<input name="username" required autocomplete="username"></label>
+        <label>비밀번호<input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="primary-button" type="submit">로그인</button>
+      </form>
+      <p class="hint" id="login-hint">초기 관리자 계정은 서버 콘솔 출력에서 확인할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">IM</div>
+        <div>
+          <h1>Insta Manager</h1>
+          <p>Web Console</p>
+        </div>
+      </div>
+      <nav class="nav">
+        <button class="nav-link active" data-tab="dashboard">대시보드</button>
+        <button class="nav-link" data-tab="accounts">계정 관리</button>
+        <button class="nav-link" data-tab="extract">DB 추출</button>
+        <button class="nav-link" data-tab="users">DB 관리</button>
+        <button class="nav-link" data-tab="dm">DM 발송</button>
+        <button class="nav-link" data-tab="history">발송 이력</button>
+        <button class="nav-link" data-tab="settings">설정</button>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header class="page-header">
+        <div>
+          <h2 id="page-title">대시보드</h2>
+          <p id="page-subtitle">현재 데이터와 작업 상태를 한눈에 확인하세요.</p>
+        </div>
+        <div class="header-actions">
+          <a class="ghost-button" href="/api/users/export">CSV 내보내기</a>
+          <button class="primary-button" id="refresh-all">새로고침</button>
+          <div class="user-chip">
+            <div>
+              <strong id="current-user-name">-</strong>
+              <span id="current-user-role">-</span>
+            </div>
+            <button class="ghost-button" id="logout-button" type="button">로그아웃</button>
+          </div>
+        </div>
+      </header>
+
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="stats-grid" id="overview-cards"></div>
+        <div class="card">
+          <div class="card-head">
+            <h3>빠른 안내</h3>
+          </div>
+          <ul class="note-list">
+            <li>웹 버전은 기존 SQLite DB와 같은 데이터를 사용합니다.</li>
+            <li>DM은 보수적으로 1회 최대 20명, 기본 딜레이 90~180초로 제한됩니다.</li>
+            <li>장시간 작업은 아래 작업 로그 패널에서 진행 상태를 볼 수 있습니다.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>최근 작업</h3>
+          </div>
+          <div id="task-monitor" class="task-monitor empty">실행 중인 작업이 없습니다.</div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-accounts">
+        <div class="split two">
+          <div class="card">
+            <div class="card-head">
+              <h3>계정 목록</h3>
+            </div>
+            <div id="accounts-table"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>계정 추가</h3>
+            </div>
+            <form id="account-form" class="form-grid">
+              <label>아이디<input name="username" required></label>
+              <label>비밀번호<input name="password" type="password" required></label>
+              <label>일일 한도<input name="daily_limit" type="number" min="1" max="100" value="10"></label>
+              <label>프록시
+                <select name="proxy_id" id="account-proxy-select">
+                  <option value="">프록시 없음</option>
+                </select>
+              </label>
+              <button class="primary-button" type="submit">계정 저장</button>
+            </form>
+            <p class="hint">기본 일일 한도는 보수적으로 10건으로 제한됩니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-extract">
+        <div class="card">
+          <div class="card-head">
+            <h3>DB 추출 시작</h3>
+          </div>
+          <form id="extract-form" class="form-grid wide">
+            <label>계정
+              <select name="account_id" id="extract-account-select" required></select>
+            </label>
+            <label>방식
+              <select name="mode">
+                <option value="keyword">키워드 / 해시태그</option>
+                <option value="followers">팔로워 추출</option>
+                <option value="following">팔로잉 추출</option>
+              </select>
+            </label>
+            <label>대상<input name="target" placeholder="예: 공구예고 또는 target_username" required></label>
+            <label>개수<input name="count" type="number" min="1" max="500" value="50"></label>
+            <label>딜레이(초)<input name="delay" type="number" min="1" max="30" step="0.5" value="3"></label>
+            <button class="primary-button" type="submit">추출 작업 시작</button>
+          </form>
+          <div class="task-box">
+            <div class="progress-line"><div id="extract-progress-bar"></div></div>
+            <div id="extract-task-status" class="task-status">작업 대기 중</div>
+            <pre id="extract-log" class="log-box"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-users">
+        <div class="card">
+          <div class="card-head">
+            <h3>수집된 사용자</h3>
+            <div class="inline-form">
+              <input id="users-search" placeholder="아이디 또는 닉네임 검색">
+              <label class="checkbox-inline"><input type="checkbox" id="users-not-sent"> 미발송만</label>
+              <button class="ghost-button" id="users-refresh">조회</button>
+            </div>
+          </div>
+          <div id="users-table"></div>
+          <div class="table-actions">
+            <button class="danger-button" id="delete-users">선택 삭제</button>
+            <span id="users-count" class="hint"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-dm">
+        <div class="split two">
+          <div class="card">
+            <div class="card-head">
+              <h3>보수적 DM 발송</h3>
+            </div>
+            <form id="dm-form" class="form-grid">
+              <label>계정
+                <select name="account_id" id="dm-account-select" required></select>
+              </label>
+              <label>템플릿
+                <select name="template_id" id="dm-template-select" required></select>
+              </label>
+              <label>대상 검색<input name="search" placeholder="비워두면 전체"></label>
+              <label>발송 수<input name="limit" type="number" min="1" max="20" value="5"></label>
+              <label>최소 딜레이(초)<input name="delay_min" type="number" min="10" max="600" value="90"></label>
+              <label>최대 딜레이(초)<input name="delay_max" type="number" min="20" max="900" value="180"></label>
+              <label class="checkbox-inline"><input type="checkbox" name="skip_sent" checked> 이미 발송한 대상 제외</label>
+              <button class="primary-button" type="submit">DM 작업 시작</button>
+            </form>
+            <p class="hint">권장: 1회 5명 내외로 시작하고, 충분히 긴 딜레이를 유지하세요.</p>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>템플릿 미리보기</h3>
+            </div>
+            <pre id="dm-template-preview" class="preview-box">템플릿을 선택하면 미리보기가 표시됩니다.</pre>
+            <div class="task-box">
+              <div class="progress-line"><div id="dm-progress-bar"></div></div>
+              <div id="dm-task-status" class="task-status">작업 대기 중</div>
+              <pre id="dm-log" class="log-box"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-history">
+        <div class="card">
+          <div class="card-head">
+            <h3>발송 이력</h3>
+            <div class="inline-form">
+              <input id="history-search" placeholder="아이디 검색">
+              <select id="history-status">
+                <option value="all">전체</option>
+                <option value="sent">성공</option>
+                <option value="failed">실패</option>
+              </select>
+              <button class="ghost-button" id="history-refresh">조회</button>
+            </div>
+          </div>
+          <div id="history-table"></div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-settings">
+        <div class="split two">
+          <div class="card">
+            <div class="card-head">
+              <h3>템플릿 관리</h3>
+            </div>
+            <div id="templates-table"></div>
+            <form id="template-form" class="form-grid">
+              <input type="hidden" name="id">
+              <label>이름<input name="name" required></label>
+              <label class="full">내용<textarea name="content" rows="6" required></textarea></label>
+              <div class="button-row">
+                <button class="primary-button" type="submit">저장</button>
+                <button class="ghost-button" id="template-reset" type="button">새 템플릿</button>
+                <button class="danger-button" id="template-delete" type="button">삭제</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>프록시 관리</h3>
+            </div>
+            <div id="proxies-table"></div>
+            <form id="proxy-form" class="form-grid">
+              <label>호스트<input name="host" required></label>
+              <label>포트<input name="port" type="number" min="1" max="65535" value="8080" required></label>
+              <label>아이디<input name="username"></label>
+              <label>비밀번호<input name="password" type="password"></label>
+              <label>프로토콜
+                <select name="protocol">
+                  <option value="http">http</option>
+                  <option value="https">https</option>
+                  <option value="socks5">socks5</option>
+                </select>
+              </label>
+              <button class="primary-button" type="submit">프록시 추가</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="split two">
+          <div class="card">
+            <div class="card-head">
+              <h3>사내 사용자 관리</h3>
+              <span class="hint">관리자만 수정 가능</span>
+            </div>
+            <div id="web-users-table"></div>
+            <form id="web-user-form" class="form-grid">
+              <input type="hidden" name="id">
+              <label>아이디<input name="username" required></label>
+              <label>표시 이름<input name="display_name"></label>
+              <label>권한
+                <select name="role">
+                  <option value="staff">staff</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+              <label>활성화
+                <select name="is_active">
+                  <option value="true">활성</option>
+                  <option value="false">비활성</option>
+                </select>
+              </label>
+              <label class="full">비밀번호
+                <input name="password" type="password" placeholder="신규 생성 시 필수, 수정 시 비워두면 유지">
+              </label>
+              <div class="button-row">
+                <button class="primary-button" type="submit">사용자 저장</button>
+                <button class="ghost-button" id="web-user-reset" type="button">새 사용자</button>
+                <button class="danger-button" id="web-user-delete" type="button">삭제</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>내 비밀번호 변경</h3>
+            </div>
+            <form id="change-password-form" class="form-grid">
+              <label>현재 비밀번호<input name="current_password" type="password" required></label>
+              <label>새 비밀번호<input name="new_password" type="password" minlength="8" required></label>
+              <button class="primary-button" type="submit">비밀번호 변경</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+__pycache__/
+ui/
+web_server.out.log
+web_server.err.log
+*.pyc
+*.pyo
+*.pyd
+*.log
+venv/
+.venv/
